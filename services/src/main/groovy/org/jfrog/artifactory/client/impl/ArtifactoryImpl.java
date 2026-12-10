@@ -395,7 +395,7 @@ public class ArtifactoryImpl implements Artifactory {
         if (path == null || !path.startsWith("/")) {
             throw new IllegalArgumentException(
                     "path must start with '/'; got: " + path +
-                    " — a path beginning with '@' or without a leading slash can redirect the request to an unintended host (SSRF)");
+                    " - a path beginning with '@' or without a leading slash can redirect the request to an unintended host (SSRF)");
         }
         return URI.create(url + path);
     }
