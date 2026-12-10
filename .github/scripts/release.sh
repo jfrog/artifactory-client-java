@@ -24,12 +24,24 @@ set -euo pipefail
 git config user.name "jfrog-ecosystem-integration"
 git config user.email "jfrog-ecosystem-integration@jfrog.com"
 git checkout master
-git remote set-url origin https://${IL_AUTOMATION_TOKEN}@github.com/jfrog/artifactory-client-java.git
+# Keep the token out of the remote URL: git drops URL credentials when it follows a redirect,
+# which made 'git push' fail with "could not read Username". Use a credential helper instead.
+export GIT_TERMINAL_PROMPT=0
+export GIT_PUSH_TOKEN="${IL_AUTOMATION_TOKEN}"
+git remote set-url origin https://github.com/jfrog/artifactory-client-java.git
+git config --local credential.helper '!f() { test "$1" = get && printf "username=x-access-token\npassword=%s\n" "$GIT_PUSH_TOKEN"; }; f'
 
 # Check required versions
 echo "Checking variables"
 test -n "$NEXT_VERSION" -a "$NEXT_VERSION" != "0.0.0"
 test -n "$NEXT_DEVELOPMENT_VERSION" -a "$NEXT_DEVELOPMENT_VERSION" != "0.0.x-SNAPSHOT"
+
+# Preflight: fail before anything is published
+git push --dry-run origin HEAD > /dev/null
+if git ls-remote --exit-code --tags origin "refs/tags/${NEXT_VERSION}" > /dev/null 2>&1; then
+  echo "Tag ${NEXT_VERSION} already exists on origin" >&2
+  exit 1
+fi
 
 # Configure JFrog CLI
 jf c rm --quiet
