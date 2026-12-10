@@ -2,6 +2,7 @@ package org.jfrog.artifactory.client.impl
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import org.apache.http.client.HttpResponseException
 import org.jfrog.artifactory.client.*
 import org.jfrog.artifactory.client.model.ItemPermission
 import org.jfrog.artifactory.client.impl.util.Util
@@ -145,7 +146,14 @@ class RepositoryHandleImpl implements RepositoryHandle {
 
     @Override
     boolean exists() {
-        artifactory.head("${repository.getRepositoriesApi()}${repoKey}")
+        // GET instead of HEAD: Artifactory 7.168+ answers HEAD with 403 to non-admin users even when they can read the
+        // repository (RTDEV-112851). GET applies the real permission checks.
+        try {
+            artifactory.get("${repository.getRepositoriesApi()}${repoKey}", String, null)
+            return true
+        } catch (HttpResponseException ignored) {
+            return false
+        }
     }
 
     @Override
